@@ -1,0 +1,53 @@
+---
+- name: Installer Docker et déployer l'application conteneurisée
+  hosts: all
+  become: yes
+  vars:
+    docker_image_name: 'mydockerregistry.com/app-simple'
+  tasks:
+    - name: Mise à jour des paquets (Debian/Ubuntu)
+      apt:
+        update_cache: yes
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Installer paquets requis (Debian/Ubuntu)
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Installer Docker (simple package docker.io)
+      apt:
+        name: docker.io
+        state: present
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Start and enable docker service
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Ensure python docker module is present for docker_container module
+      pip:
+        name: docker
+      when: ansible_facts['pkg_mgr'] == 'apt'
+
+    - name: Pull application image
+      docker_image:
+        name: "{{ docker_image_name }}"
+        source: pull
+
+    - name: Lancer l'application conteneurisée
+      docker_container:
+        name: app-simple
+        image: "{{ docker_image_name }}:latest"
+        state: started
+        restart_policy: always
+        ports:
+          - "3000:3000"
